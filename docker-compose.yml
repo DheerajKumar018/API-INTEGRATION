@@ -1,0 +1,49 @@
+
+services:
+  
+  nginx:
+    image: nginx:latest
+    ports:
+      - "80:80"
+    volumes:
+      - /opt/homebrew/etc/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+      - rag
+      - backend  # Assuming you have a backend service running on port 9000
+
+  api:
+    image: python:3.11-slim
+    build: .
+    platform: linux/amd64
+    environment:
+      - DATABASE_URL=sqlite:////data/rag.db
+      - RAG_URL=http://rag:9100/check
+    volumes:
+      - ./data:/data
+    ports:
+      - "8000:8000"
+    depends_on:
+      - rag
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+
+
+  rag:
+    build: .
+    environment:
+      - DATABASE_URL=sqlite:////data/rag.db
+      - CHROMA_DB_DIR=/chroma_db
+    volumes:
+      - ./data:/data
+      - ./chroma:/chroma_db
+    ports:
+      - "9100:9100"
+    command: uvicorn rag_service:app --host 0.0.0.0 --port 9100
+  backend:
+    build: .
+    container_name: dummy_backend
+    ports:
+      - "9000:9000"
+    volumes:
+      - ./backend:/app
+# Optionally define named volumes if desired
